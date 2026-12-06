@@ -1,0 +1,10 @@
+{
+  "name": "world-tour",
+  "private": true,
+  "description": "지구한바퀴 — 세계 여행 부동산 보드게임 (AI 대전)",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node tools/check-engine.mjs"
+  }
+}

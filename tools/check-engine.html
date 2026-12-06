@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>지구한바퀴 · 엔진 확인</title>
+<style>body{font:14px/1.5 ui-monospace,monospace;background:#111;color:#ddd;padding:20px}.fail{color:#f77}.ok{color:#7f7}</style>
+<pre id="out">확인 중…</pre>
+<script>
+  const out = document.getElementById("out"), lines = [];
+  const add = (cls) => (...a) => { lines.push(`<span class="${cls}">${a.join(" ")}</span>`); out.innerHTML = lines.join("\n"); };
+  console.log = add("ok"); console.error = add("fail");
+  window.onerror = (m) => add("fail")("ERROR: " + m);
+</script>
+<script type="module" src="check-engine.mjs"></script>
+</html>
