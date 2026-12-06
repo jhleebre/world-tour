@@ -57,7 +57,7 @@ src/
   app.js                 화면: 보드·말·주사위·돈 연출, 입력, 저장(localStorage), AI 차례 진행
   flags.js               도시 칸의 국기 (SVG)
   audio/sound.js         WebAudio로 합성하는 효과음 (주사위, 걸음, 동전, 구입, 건설, 카드…)
-  audio/music.js         WebAudio로 합성·예약 재생하는 배경음악 (경쾌하고 우아한 왈츠, 3/4박자 32마디)
+  audio/music.js         WebAudio로 합성·예약 재생하는 배경음악 (경쾌하고 우아한 왈츠, 3/4박자 32마디, 첼로가 근음을 끄는 반주)
 tools/
   check-engine.mjs       엔진 확인: 여러 설정으로 수백 판을 끝까지 돌려 예외·불변식·저장 왕복 검사
   check-engine.html      위 확인을 브라우저에서 실행 (로컬 서버에서 /tools/check-engine.html)

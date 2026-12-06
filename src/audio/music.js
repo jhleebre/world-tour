@@ -1,7 +1,8 @@
 // 배경음악. WebAudio로 합성해 미리 예약하며 재생한다 (소리 파일 없음).
 // 지구를 빙글빙글 도는 느낌의 경쾌하고 우아한 왈츠: G장조, 3/4박자, 4분음표 = 160.
 // 32마디 반복: 주제(A) 8마디 → 전개(B) 8마디 → 한 옥타브 위 주제(A') → 마무리(B').
-// 첫 박의 낮은 베이스, 둘째·셋째 박의 가벼운 "짝-짝" 화음, 오르골·첼레스타 같은 맑은 멜로디.
+// 첫 박의 낮은 베이스, 마디 내내 근음을 활로 끄는 첼로, 둘째·셋째 박의 가벼운 "짝-짝" 화음,
+// 오르골·첼레스타 같은 맑은 멜로디.
 // 판이 길게 이어지므로 귀가 피곤하지 않게 효과음보다 작게 깐다. sound.out을 거치므로 '소리 끔'도 적용된다.
 import { sound, prefs } from "./sound.js";
 
@@ -56,13 +57,27 @@ const BARS = [
   ...B_CHORDS.map((ch, i) => ({ ch, mel: B_END[i], vol: 1 })),
 ];
 
+// 첼로: 마디마다 근음을 3박 내내 끈다. 앞 음과 가장 가까운 옥타브(솔2~라3)를 골라
+// 뛰지 않고 부드럽게 이어지게 한다 (예: 솔-미-라-레-솔-도-레-솔).
+const CELLO_LOW = 43, CELLO_HIGH = 57;
+{
+  let prev = 50;
+  for (const bar of BARS) {
+    const pc = bar.ch.root % 12;
+    const options = [];
+    for (let n = CELLO_LOW; n <= CELLO_HIGH; n++) if (n % 12 === pc) options.push(n);
+    bar.cello = options.reduce((a, b) => (Math.abs(b - prev) < Math.abs(a - prev) ? b : a));
+    prev = bar.cello;
+  }
+}
+
 export const music = {
   enabled: prefs.music,
   playing: false,
   step: 0, // 반복 안의 위치 (8분음표)
   nextT: 0, // 다음 음의 오디오 시각
   timer: null,
-  bus: null, soft: null,
+  bus: null, soft: null, celloTone: null,
 
   setup() {
     const ctx = sound.ctx;
@@ -74,6 +89,11 @@ export const music = {
     this.soft.type = "lowpass";
     this.soft.frequency.value = 2000;
     this.soft.connect(this.bus);
+    this.celloTone = ctx.createBiquadFilter(); // 톱니파의 거친 배음을 깎아 활로 켜는 소리처럼
+    this.celloTone.type = "lowpass";
+    this.celloTone.frequency.value = 950;
+    this.celloTone.Q.value = 0.8;
+    this.celloTone.connect(this.bus);
     return true;
   },
 
@@ -124,7 +144,9 @@ export const music = {
   },
 
   playStep(i, t) {
-    const b = Math.floor(i / STEPS), s = i % STEPS, { ch, mel, vol } = BARS[b];
+    const b = Math.floor(i / STEPS), s = i % STEPS, { ch, mel, vol, cello } = BARS[b];
+    // 첼로: 첫 박에 활을 대어 마디 끝까지 끌고, 다음 마디와 살짝 겹치며 넘어간다
+    if (s === 0) this.cello(midi(cello), t, EIGHTH * STEPS, 0.03);
     // 첫 박: 낮은 베이스. 한 마디 걸러 5도를 짚어 단조롭지 않게
     if (s === 0) {
       const bass = b % 2 ? ch.root + 7 - (ch.root + 7 > 50 ? 12 : 0) : ch.root;
@@ -155,6 +177,31 @@ export const music = {
     o.connect(g).connect(dest);
     o.start(t);
     o.stop(t + dur + 0.02);
+  },
+  /** 첼로: 살짝 어긋난 톱니파 두 개를 부드럽게 걸러, 천천히 올라와 떨림을 주며 끈다. */
+  cello(f, t, dur, vol) {
+    const ctx = sound.ctx, g = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain();
+    const end = t + dur + 0.18; // 다음 음과 살짝 겹치는 여운 (레가토)
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.16); // 활을 대는 느린 시작
+    g.gain.linearRampToValueAtTime(vol * 0.8, t + dur * 0.85); // 마디 끝으로 갈수록 조금 잦아든다
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    lfo.frequency.value = 5.2;
+    lg.gain.value = f * 0.004;
+    lfo.connect(lg);
+    for (const cents of [-5, 5]) {
+      const o = ctx.createOscillator();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(f, t);
+      o.detune.value = cents;
+      lg.connect(o.frequency);
+      o.connect(g);
+      o.start(t);
+      o.stop(end + 0.02);
+    }
+    g.connect(this.celloTone);
+    lfo.start(t + 0.25);
+    lfo.stop(end + 0.02);
   },
   /** 첼레스타: 맑은 기본음에 짧게 사라지는 높은 배음을 얹는다. */
   celesta(f, t, dur, vol) {
