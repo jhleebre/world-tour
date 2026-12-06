@@ -1,4 +1,6 @@
 import { Game, GameError, DEFAULT_NAME } from "./engine.js";
+import { sound } from "./audio/sound.js";
+import { music } from "./audio/music.js";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const won = (n) => n.toLocaleString("ko-KR") + "원";
@@ -12,6 +14,7 @@ let myId = null;
 let S = null;      // 화면에 보이는 상태 (연출을 재생하며 조금씩 바뀜)
 let LIVE = null;   // 엔진의 최신 상태
 let aiTimer = null;
+let lastShownTurn = null; // 내 차례 알림음을 한 번만 내기 위해
 let boardBuilt = false;
 let lastEid = null;
 let playing = false;
@@ -295,7 +298,14 @@ function sync() {
   S = clone(LIVE);
   for (const p of S.players) shownPos[p.id] = p.pos;
   render();
+  if (S.phase === "playing" && S.turn === myId && lastShownTurn !== myId && lastShownTurn !== null) sound.myTurn();
+  lastShownTurn = S.phase === "playing" ? S.turn : null;
+  syncMusic();
   scheduleAI();
+}
+function syncMusic() {
+  if (S && S.phase === "playing" && !document.hidden) music.start();
+  else music.stop();
 }
 
 async function runQueue() {
@@ -319,6 +329,7 @@ function playEvent(e, sp) {
       S.dice = e.d;
       if (S.turn !== e.pid) { S.turn = e.pid; renderCenter(); renderSide(); layoutTokens(); }
       renderDice(sp > 0);
+      if (sp) sound.dice();
       return wait(650);
     case "move":
       return animateMove(e, sp);
@@ -328,7 +339,7 @@ function playEvent(e, sp) {
       S.props[e.pos] = { owner: e.pid, villas: 0, building: 0, hotel: 0 };
       renderCell(e.pos);
       renderSide();
-      if (sp) cellFx(e.pos, "buy", "구입 완료", "pos");
+      if (sp) { cellFx(e.pos, "buy", "구입 완료", "pos"); sound.buy(); }
       return wait(900);
     }
     case "build": {
@@ -338,6 +349,7 @@ function playEvent(e, sp) {
       renderSide();
       if (sp) {
         popMarkers(e.pos, e);
+        sound.build();
         const names = [e.villas && "별장", e.building && "빌딩", e.hotel && "호텔"].filter(Boolean).join(" · ");
         cellFx(e.pos, "build", names + " 완공", "pos");
       }
@@ -346,7 +358,7 @@ function playEvent(e, sp) {
     case "sell": {
       const pr = S.props[e.pos];
       const label = { hotel: "호텔", building: "빌딩", villas: "별장", land: "땅" }[e.kind];
-      if (sp) cellFx(e.pos, "sell", label + " 매각", "neg");
+      if (sp) { cellFx(e.pos, "sell", label + " 매각", "neg"); sound.sell(); }
       if (pr) { if (e.kind === "land") delete S.props[e.pos]; else pr[e.kind] -= 1; }
       renderCell(e.pos);
       renderSide();
@@ -356,6 +368,7 @@ function playEvent(e, sp) {
       const p = player(e.pid);
       if (sp) e.lost.forEach((i) => cellFx(i, "sell", "", "neg"));
       if (sp && p) floatAt(cardPoint(e.pid), `${p.name} 파산`, "neg");
+      if (sp) sound.bankrupt();
       if (p) { p.bankrupt = true; p.money = 0; }
       e.lost.forEach((i) => delete S.props[i]);
       for (let i = 0; i < 40; i++) renderCell(i);
@@ -364,10 +377,10 @@ function playEvent(e, sp) {
       return wait(1300);
     }
     case "card":
-      if (sp) showCard(e);
+      if (sp) { showCard(e); sound.card(); }
       return wait(2300);
     case "notice":
-      if (sp) showNotice(e);
+      if (sp) { showNotice(e); sound.notice(e.kind); }
       return wait(1100);
   }
   return Promise.resolve();
@@ -385,6 +398,7 @@ async function animateMove(e, sp) {
   const el = pawnEl(e.pid);
   if (e.mode === "fly" || e.steps === 0) {
     if (el) el.classList.add("fly");
+    sound.fly();
     finish();
     await sleep(1050);
     if (el) el.classList.remove("fly");
@@ -395,6 +409,7 @@ async function animateMove(e, sp) {
   for (let k = 0; k < e.steps; k++) {
     shownPos[e.pid] = (shownPos[e.pid] + e.dir + 40) % 40;
     layoutTokens();
+    sound.step(k);
     if (el) el.firstChild.animate(
       [{ transform: "translateY(0) scale(1)" }, { transform: "translateY(-55%) scale(1.1)" }, { transform: "translateY(0) scale(1)" }],
       { duration: dt * 0.95, easing: "ease-out" });
@@ -433,11 +448,13 @@ async function animateMoney(e, sp) {
   let from = sidePoint(e.frm), to = sidePoint(e.to);
   if (e.pos != null && (e.reason === "buy" || e.reason === "build")) to = centerOf($("cell" + e.pos));
   if (e.pos != null && e.reason === "sell") from = centerOf($("cell" + e.pos));
-  if (e.reason === "toll" && e.pos != null) cellFx(e.pos, "toll", "", "");
+  if (e.reason === "toll" && e.pos != null) { cellFx(e.pos, "toll", "", ""); sound.toll(); }
   const label = REASON[e.reason] ? REASON[e.reason] + " " : "";
 
   if (isPlayer(e.frm)) floatAt(from, `${label}−${won(e.amount)}`, "neg");
   const n = Math.max(3, Math.min(10, Math.round(Math.log10(e.amount / 10000) * 3) + 3));
+  sound.coins(n, 0.66, 0.065); // 동전이 도착하는 때에 맞춰 짤랑
+  if (e.to === myId && (e.reason === "salary" || e.reason === "fund" || e.reason === "card")) sound.income();
   await sleep(flyCoins(from, to, n));
   if (isPlayer(e.to)) floatAt(to, `${isPlayer(e.frm) ? "" : label}+${won(e.amount)}`, "pos");
 
@@ -797,12 +814,38 @@ function renderOverlay() {
   if (ov._html !== html) {
     ov._html = html;
     delete ov.dataset.closed;
+    const iWon = S.teamRanking ? S.teamRanking[0].members.includes(myId) : S.ranking[0].id === myId;
+    if (iWon) sound.win(); else sound.lose();
     ov.innerHTML = html;
     $("toLobby").onclick = () => act("lobby");
     $("closeOv").onclick = () => { ov.dataset.closed = 1; ov.classList.add("hidden"); };
   }
   ov.classList.toggle("hidden", !!ov.dataset.closed);
 }
+
+// ---------------------------------------------------------------- 소리
+function renderSoundBtns() {
+  $("musicBtn").textContent = music.enabled ? "음악 켬" : "음악 끔";
+  $("muteBtn").textContent = sound.muted ? "소리 끔" : "소리 켬";
+  $("musicBtn").classList.toggle("off", !music.enabled);
+  $("muteBtn").classList.toggle("off", sound.muted);
+}
+function toggleMusic() { sound.init(); music.toggle(S && S.phase === "playing"); renderSoundBtns(); }
+function toggleMute() { sound.init(); sound.toggleMute(); renderSoundBtns(); }
+$("musicBtn").onclick = toggleMusic;
+$("muteBtn").onclick = toggleMute;
+// 브라우저는 첫 클릭·키 입력 전에는 소리를 막는다
+const unlock = () => { sound.init(); syncMusic(); };
+document.addEventListener("pointerdown", unlock, true);
+document.addEventListener("keydown", (e) => {
+  unlock();
+  if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.code === "KeyN") toggleMusic();
+  else if (e.code === "KeyM") toggleMute();
+}, true);
+// 창을 가리면 음악을 멈추고, 돌아오면 다시 튼다
+document.addEventListener("visibilitychange", syncMusic);
+renderSoundBtns();
 
 // ---------------------------------------------------------------- 시작
 $("nameInput").oninput = () => {
