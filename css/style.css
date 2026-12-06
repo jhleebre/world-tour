@@ -126,6 +126,7 @@ body {
 .cell.selectable { animation: glow 1.4s ease-in-out infinite; }
 @keyframes glow { 50% { background: #fbefd5; } }
 .cell.pinned { box-shadow: inset 0 0 0 2px var(--gold); }
+.cell.picked { animation: none; box-shadow: inset 0 0 0 3px var(--gold); background: #f6e3b8; }
 
 /* 건물 표시: 주인 색으로 칠한 별장·빌딩·호텔 그림 (public/src/app.js의 BUILDING_ART) */
 .mk {
@@ -300,6 +301,12 @@ body {
 }
 #menu button:hover { background: rgba(255, 255, 255, .06); }
 #menu button.danger { color: #e08b80; }
+#menu .ask { padding: 8px 8px 4px; width: 230px; }
+#menu .ask p { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--txt-d); }
+#menu .ask-btns { display: flex; gap: 6px; }
+#menu .ask-btns button { flex: 1; text-align: center; border: 1px solid var(--line-d); }
+#menu .ask-btns button.yes { color: var(--gold-hi); border-color: rgba(198, 162, 106, .5); }
+#menu .ask-btns button.danger { border-color: rgba(224, 139, 128, .5); }
 
 /* ---------- 기록 서랍 */
 #logDrawer {

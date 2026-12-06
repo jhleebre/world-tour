@@ -121,6 +121,8 @@ const MODE_DESC = {
   short: "산 자리에서 바로 원하는 만큼 짓습니다. 빠르고 운이 큽니다.",
 };
 let buildSel = { key: null, on: {} };
+let travelPick = null; // 세계여행: 보드에서 고른 목적지 (가운데 '떠나기' 버튼으로 확정)
+let menuAsk = null;    // 메뉴에서 확인을 기다리는 항목 (end · resign · lobby)
 // 건물 그림: 별장(작은 집) · 빌딩(창이 촘촘한 탑) · 호텔(별이 달린 금빛 건물).
 // 색은 CSS 변수(--bd-body, --bd-win, --bd-dark, --bd-accent)로 정한다. 주인 색 띠 위에서는 흰 건물이 된다.
 const BUILDING_ART = { v: ["bd-villa", "18 24"], b: ["bd-building", "14 24"], h: ["bd-hotel", "22 24"] };
@@ -207,6 +209,7 @@ function renderCell(i) {
   if (owner) cls += " owned";
   if (!playing && isMyTurn() && S.step === "travel" && i !== 30) cls += " selectable";
   if (pinnedCell === i) cls += " pinned";
+  if (travelPick === i) cls += " picked";
   el.className = cls;
   el.style.setProperty("--g", sq.color || "transparent");
   el.style.setProperty("--oc", owner ? owner.color : "transparent");
@@ -220,10 +223,17 @@ function takesRo(word) {
   const b = c % 28;
   return b === 0 || b === 8;
 }
+function pickTravel(i) {
+  travelPick = i;
+  pinnedCell = i !== null && isProperty(S.board[i]) ? i : null; // 고른 도시의 가격표를 보여 준다
+  for (let k = 0; k < 40; k++) renderCell(k);
+  renderCenter();
+  renderInfo();
+}
 function onCellClick(i) {
   if (!playing && isMyTurn() && S.step === "travel") {
     if (i === 30) return toast("세계여행 칸으로는 갈 수 없습니다.");
-    if (confirm(`${S.board[i].name}${takesRo(S.board[i].name) ? "로" : "으로"} 떠날까요?`)) act("travel", { dest: i });
+    pickTravel(i);
     return;
   }
   pinnedCell = pinnedCell === i || !isProperty(S.board[i]) ? null : i;
@@ -297,6 +307,7 @@ function onState(data) {
 
 function sync() {
   S = clone(LIVE);
+  if (!(S.phase === "playing" && S.turn === myId && S.step === "travel")) travelPick = null;
   for (const p of S.players) shownPos[p.id] = p.pos;
   render();
   if (S.phase === "playing" && S.turn === myId && lastShownTurn !== myId && lastShownTurn !== null) sound.myTurn();
@@ -619,7 +630,15 @@ function renderCenter() {
       html = `<div class="island-try"><span class="pips">${pips}</span>무인도 탈출 시도 ${tried + 1}/3 · 더블이면 탈출</div>
         <button class="btn gold" data-act="roll">주사위 굴리기</button>`;
     }
-    else if (S.step === "travel") html = `<div class="hint">보드에서 떠날 곳을 선택하세요</div>`;
+    else if (S.step === "travel") {
+      if (travelPick === null) html = `<div class="hint">보드에서 떠날 곳을 고르세요</div>`;
+      else {
+        const nm = S.board[travelPick].name;
+        html = `<div class="row"><button class="btn gold" data-act="travel">${esc(nm)}${takesRo(nm) ? "로" : "으로"} 떠나기</button>
+          <button class="btn ghost" data-act="travel:cancel">다시 고르기</button></div>
+          <div class="hint">다른 칸을 눌러 목적지를 바꿀 수 있습니다</div>`;
+      }
+    }
     else if (S.step === "buy") {
       const sq = S.board[S.pending.pos];
       html = `<div class="row"><button class="btn gold" data-act="buy" ${p.money < sq.price ? "disabled" : ""}>${esc(sq.name)} 구입 · ${man(sq.price)}</button>
@@ -658,6 +677,8 @@ function renderCenter() {
   });
 }
 function onAction(t) {
+  if (t === "travel") return act("travel", { dest: travelPick });
+  if (t === "travel:cancel") return pickTravel(null);
   if (t === "build" && S.mode !== "long") return act("build", { stages: STAGES.filter((k) => buildSel.on[k]) });
   if (t.startsWith("toll:")) return act("toll", { use: t.slice(5) });
   act(t);
@@ -765,9 +786,21 @@ $("logBtn").onclick = () => {
 };
 $("logClose").onclick = () => $("logDrawer").classList.add("hidden");
 
+// 되돌릴 수 없는 메뉴 항목은 브라우저 팝업 대신 메뉴 안에서 한 번 더 묻는다
+const MENU_ASK = {
+  end: ["게임을 끝내고 총자산으로 순위를 정할까요?", "게임 종료"],
+  resign: [null, "기권"],
+  lobby: ["지금 게임을 접고 새 게임 설정으로 갈까요?", "새 게임 설정"],
+};
 function renderMenu() {
+  if (menuAsk && S.phase !== "playing") menuAsk = null; // 그사이 게임이 끝났으면 물을 것이 없다
   let html = "";
-  if (S.phase === "playing") {
+  if (menuAsk) {
+    const [q, yes] = MENU_ASK[menuAsk];
+    const text = q || (S.style === "team" ? "정말 기권할까요? 모든 땅을 잃고, 팀원 AI가 혼자 계속합니다." : "정말 기권할까요? 게임이 끝납니다.");
+    html = `<div class="ask"><p>${text}</p><div class="ask-btns">
+      <button class="${menuAsk === "resign" ? "danger" : "yes"}" data-yes="${menuAsk}">${yes}</button><button data-no>취소</button></div></div>`;
+  } else if (S.phase === "playing") {
     html += `<button data-h="end">게임 종료 · 순위 결정</button>`;
     if (me() && !me().bankrupt) html += `<button class="danger" data-h="resign">기권</button>`;
     html += `<button data-h="lobby">새 게임 설정</button>`;
@@ -775,17 +808,26 @@ function renderMenu() {
     html += `<button data-h="result">결과 보기</button><button data-h="lobby">새 게임 설정</button>`;
   }
   setHTML($("menu"), html, (m) => m.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+    if (b.dataset.yes) { const h = b.dataset.yes; closeMenu(); return act(h); }
+    if ("no" in b.dataset) { menuAsk = null; return renderMenu(); }
     const h = b.dataset.h;
-    $("menu").classList.add("hidden");
-    if (h === "result") { delete $("overlay").dataset.closed; return renderOverlay(); }
-    if (h === "end" && !confirm("게임을 끝내고 총자산으로 순위를 정할까요?")) return;
-    if (h === "resign" && !confirm(S.style === "team" ? "정말 기권할까요? 모든 땅을 잃고, 팀원 AI가 혼자 계속합니다." : "정말 기권할까요? 게임이 끝납니다.")) return;
-    if (h === "lobby" && S.phase === "playing" && !confirm("지금 게임을 접고 새 게임 설정으로 갈까요?")) return;
+    if (h === "result") { closeMenu(); delete $("overlay").dataset.closed; return renderOverlay(); }
+    if (S.phase === "playing") { menuAsk = h; return renderMenu(); }
+    closeMenu();
     act(h);
   })));
 }
-$("menuBtn").onclick = (e) => { e.stopPropagation(); $("menu").classList.toggle("hidden"); };
-document.addEventListener("click", (e) => { if (!$("menu").contains(e.target)) $("menu").classList.add("hidden"); });
+function closeMenu() {
+  $("menu").classList.add("hidden");
+  if (menuAsk) { menuAsk = null; renderMenu(); }
+}
+$("menuBtn").onclick = (e) => {
+  e.stopPropagation();
+  if ($("menu").classList.contains("hidden")) $("menu").classList.remove("hidden");
+  else closeMenu();
+};
+// 메뉴 안을 누르면 내용이 바뀌어 누른 단추가 사라질 수 있으므로, 눌린 순간의 경로로 판단한다
+document.addEventListener("click", (e) => { if (!e.composedPath().includes($("menu"))) closeMenu(); });
 
 function renderOverlay() {
   const ov = $("overlay");
