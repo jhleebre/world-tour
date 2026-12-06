@@ -273,10 +273,9 @@ body {
 .bar .bldg { background: linear-gradient(90deg, var(--gold-lo), var(--gold-hi)); }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
 .chip {
-  display: inline-flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1; padding: 4px 7px 4px 6px;
-  border-radius: 4px; background: rgba(255, 255, 255, .05); border-left: 3px solid var(--g); color: #d8d3c6; cursor: default;
+  display: inline-flex; align-items: center; gap: 5px; font-size: 11px; line-height: 1; padding: 4px 7px;
+  border-radius: 4px; background: rgba(255, 255, 255, .05); color: #d8d3c6; cursor: default;
 }
-.chip.lm { border-left-color: var(--gold); }
 .chip .mk { --oc: var(--c); height: 12px; gap: 1px; }
 .chip:hover { background: rgba(255, 255, 255, .1); }
 .status { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 11px; color: var(--gold-hi); }

@@ -718,7 +718,7 @@ function renderSide() {
     const chips = h.items.map((i) => {
       const sq = S.board[i], pr = S.props[i];
       const mk = sq.type === "city" && (pr.villas || pr.building || pr.hotel) ? markers(pr) : "";
-      return `<span class="chip${sq.type === "landmark" ? " lm" : ""}" style="--g:${sq.color || "var(--gold)"}" title="${esc(sq.name)} · 통행료 ${won(currentToll(i))}">${esc(sq.name)}${mk}</span>`;
+      return `<span class="chip" title="${esc(sq.name)} · 통행료 ${won(currentToll(i))}">${esc(sq.name)}${mk}</span>`;
     }).join("");
     const status = [];
     if (p.island) status.push(`무인도 · 탈출 기회 ${p.island}번`);
