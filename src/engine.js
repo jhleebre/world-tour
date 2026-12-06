@@ -15,8 +15,9 @@ export const STAGES = ["villa", "building", "hotel"]; // 도시에 짓는 순서
 const STAGE_NAMES = { villa: "별장", building: "빌딩", hotel: "호텔" };
 const STAGE_KEYS = { villa: "villas", building: "building", hotel: "hotel" }; // props에 저장하는 이름
 // 긴 게임: 내 도시에 다시 올 때마다 한 채씩, 별장 → 빌딩 → 호텔 순서로.
+// 일반 게임: 처음 멈추면 땅만 사고, 다시 올 때마다 남은 건물을 원하는 만큼 한꺼번에. (기본값)
 // 짧은 게임: 땅을 산 그 자리에서, 그리고 다시 올 때마다 남은 건물을 원하는 만큼 한꺼번에.
-export const MODES = { long: "긴 게임", short: "짧은 게임" };
+export const MODES = { long: "긴 게임", normal: "일반 게임", short: "짧은 게임" };
 // 개인전: 각자 플레이. 팀전: 4명이 2:2로, 팀원 땅은 통행료가 없고 한 팀이 모두 파산하면 끝난다.
 export const STYLES = { solo: "개인전", team: "팀전" };
 const TEAMS = ["A", "B"];
@@ -117,7 +118,7 @@ export class Game {
     this.rng = rng;
     this.players = [];
     this.eid = 0; // 새 게임을 시작해도 계속 증가 (화면이 새 이벤트만 재생하도록)
-    this.mode = "long";
+    this.mode = "normal";
     this.style = "solo";
     this.nextId = 1;
     this.resetToLobby();
@@ -435,7 +436,7 @@ export class Game {
     return true;
   }
 
-  /** 현금을 넉넉히 남기는 범위에서 짓는다. 짧은 게임에서는 비싼 건물(호텔)부터 되는 만큼. */
+  /** 현금을 넉넉히 남기는 범위에서 짓는다. 일반·짧은 게임에서는 비싼 건물(호텔)부터 되는 만큼. */
   aiBuildChoice(p) {
     const pos = this.pending.pos;
     const c = BOARD[pos].cost;
@@ -576,7 +577,7 @@ export class Game {
     if (!this.resolve(p)) this.after();
   }
 
-  /** a.stages의 건물을 짓는다. 긴 게임은 다음 단계 한 채만, 짧은 게임은 남은 건물 중 원하는 만큼. */
+  /** a.stages의 건물을 짓는다. 긴 게임은 다음 단계 한 채만, 일반·짧은 게임은 남은 건물 중 원하는 만큼. */
   actBuild(p, a) {
     const pos = this.pending.pos;
     const sq = BOARD[pos], pr = this.props[pos];
@@ -659,7 +660,7 @@ export class Game {
     return t.land + pr.villas * t.villa + pr.building * t.building + pr.hotel * t.hotel;
   }
 
-  /** 지금 지을 수 있는 건물 종류. 긴 게임은 다음 단계 하나, 짧은 게임은 아직 없는 것 모두. */
+  /** 지금 지을 수 있는 건물 종류. 긴 게임은 다음 단계 하나, 일반·짧은 게임은 아직 없는 것 모두. */
   buildable(pos) {
     const pr = this.props[pos];
     const left = STAGES.filter((s) => !pr[STAGE_KEYS[s]]);

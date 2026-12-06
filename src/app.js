@@ -108,7 +108,7 @@ const STAGES = ["villa", "building", "hotel"];
 const STAGE_NAME = { villa: "별장", building: "빌딩", hotel: "호텔" };
 const STAGE_KEY = { villa: "villas", building: "building", hotel: "hotel" };
 const nextStage = (pr) => STAGES.find((k) => !pr[STAGE_KEY[k]]);
-const MODE_NAME = { long: "긴 게임", short: "짧은 게임" };
+const MODE_NAME = { long: "긴 게임", normal: "일반 게임", short: "짧은 게임" };
 const STYLE_NAME = { solo: "개인전", team: "팀전" };
 const STYLE_DESC = {
   solo: "각자 플레이합니다. 마지막 한 명이 남으면 승리.",
@@ -116,8 +116,9 @@ const STYLE_DESC = {
 };
 const teamTag = (p) => (S.style === "team" && p.team ? `<span class="tag team team-${p.team}">${p.team}팀</span>` : "");
 const MODE_DESC = {
-  long: "다시 올 때마다 건물 한 채씩 (별장 → 빌딩 → 호텔). 판세가 천천히 갈립니다.",
-  short: "땅을 산 자리에서 바로, 다시 올 때도 원하는 만큼 한꺼번에. 빠르고 운이 크게 작용합니다.",
+  long: "다시 올 때마다 한 채씩, 별장 → 빌딩 → 호텔. 천천히 갈립니다.",
+  normal: "처음엔 땅만 사고, 다시 오면 원하는 만큼 한꺼번에 짓습니다.",
+  short: "산 자리에서 바로 원하는 만큼 짓습니다. 빠르고 운이 큽니다.",
 };
 let buildSel = { key: null, on: {} };
 // 건물 그림: 별장(작은 집) · 빌딩(창이 촘촘한 탑) · 호텔(별이 달린 금빛 건물).
@@ -623,8 +624,8 @@ function renderCenter() {
       const sq = S.board[S.pending.pos];
       html = `<div class="row"><button class="btn gold" data-act="buy" ${p.money < sq.price ? "disabled" : ""}>${esc(sq.name)} 구입 · ${man(sq.price)}</button>
         <button class="btn ghost" data-act="skip">패스</button></div>`;
-    } else if (S.step === "build" && S.mode === "short") {
-      // 짧은 게임: 남은 건물을 골라 한꺼번에 짓는다
+    } else if (S.step === "build" && S.mode !== "long") {
+      // 일반·짧은 게임: 남은 건물을 골라 한꺼번에 짓는다
       const pos = S.pending.pos, sq = S.board[pos], pr = S.props[pos];
       const key = pos + ":" + S.rollSeq + ":" + STAGES.map((k) => pr[STAGE_KEY[k]]).join("");
       if (buildSel.key !== key) buildSel = { key, on: {} };
@@ -657,7 +658,7 @@ function renderCenter() {
   });
 }
 function onAction(t) {
-  if (t === "build" && S.mode === "short") return act("build", { stages: STAGES.filter((k) => buildSel.on[k]) });
+  if (t === "build" && S.mode !== "long") return act("build", { stages: STAGES.filter((k) => buildSel.on[k]) });
   if (t.startsWith("toll:")) return act("toll", { use: t.slice(5) });
   act(t);
 }

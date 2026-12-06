@@ -23,7 +23,7 @@ function humanMove(g, me, r) {
   switch (g.step) {
     case "roll": case "island": return a("roll");
     case "buy": return a(r() < 0.8 ? "buy" : "skip");
-    case "build": return g.mode === "short" ? a("build", { stages: [g.buildable(g.pending.pos)[0]] }) : a("build");
+    case "build": return g.mode !== "long" ? a("build", { stages: [g.buildable(g.pending.pos)[0]] }) : a("build");
     case "travel": return a("travel", { dest: Math.floor(r() * 30) });
     case "toll": return a("toll", { use: me.free ? "free" : me.discount ? "half" : "pay" });
   }
@@ -47,7 +47,7 @@ function invariants(g, label) {
 const stats = {};
 let seed = 1;
 for (const style of ["solo", "team"]) {
-  for (const mode of ["long", "short"]) {
+  for (const mode of ["long", "normal", "short"]) {
     for (const nAi of style === "team" ? [3] : [1, 2, 5]) {
       const key = `${style}/${mode}/${nAi}AI`;
       stats[key] = { games: 0, actions: 0, ended: 0, humanWins: 0 };
@@ -63,9 +63,11 @@ for (const style of ["solo", "team"]) {
         check(g.players.length === nAi + 1, `${key}: player count ${g.players.length}`);
         let n = 0;
         while (g.phase === "playing" && n < 6000) {
-          const cur = g.current();
+          const cur = g.current(), was = g.step;
           if (cur.ai) check(g.aiAct(), `${key}: AI did nothing at step ${g.step}`);
           else humanMove(g, g.byId(me.id), r);
+          // 일반 게임은 땅을 산 자리에서 바로 짓지 않는다
+          if (mode === "normal" && was === "buy") check(g.step !== "build", `${key}: built right after buying`);
           invariants(g, key);
           n++;
           if (n % 500 === 0) {
@@ -89,6 +91,7 @@ for (const style of ["solo", "team"]) {
 // 행동 검증
 {
   const g = new Game(rng(99));
+  check(g.mode === "normal", "default mode should be 일반 게임");
   const me = g.join("나");
   let threw = false;
   try { g.handle(me.id, { type: "start" }); } catch (e) { threw = e instanceof GameError; }

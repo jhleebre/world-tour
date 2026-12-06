@@ -48,7 +48,7 @@ body {
 /* ---------- 로비 */
 #lobby { display: flex; align-items: center; justify-content: center; min-height: 100%; padding: 24px; }
 .lobby-card {
-  width: min(440px, 100%); padding: 44px 40px 32px; text-align: center; border-radius: 18px;
+  width: min(500px, 100%); padding: 44px 40px 32px; text-align: center; border-radius: 18px;
   background: linear-gradient(180deg, rgba(255, 255, 255, .045), rgba(255, 255, 255, .02));
   border: 1px solid var(--line-d); box-shadow: 0 40px 100px rgba(0, 0, 0, .5);
 }
@@ -66,7 +66,11 @@ body {
 .row { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
 /* 대기실: 게임 방식 고르기 */
 .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 10px; }
-#modePick { margin-bottom: 14px; }
+#modePick { margin-bottom: 14px; grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 520px) {
+  .lobby-card { padding: 34px 22px 26px; }
+  #modePick { grid-template-columns: 1fr; }
+}
 .pick .mode {
   font: inherit; text-align: left; cursor: pointer; padding: 12px 14px; border-radius: 12px; color: var(--txt-d);
   background: rgba(255, 255, 255, .03); border: 1px solid var(--line-d); transition: all .15s;
