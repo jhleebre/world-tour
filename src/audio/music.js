@@ -1,59 +1,65 @@
 // 배경음악. WebAudio로 합성해 미리 예약하며 재생한다 (소리 파일 없음).
-// 여행 느낌의 느긋한 보사노바풍 16마디 반복: F장조, 96bpm.
-// 앞 8마디는 길게 부르는 주제, 뒤 8마디는 조금 더 움직이는 변주.
-// 베이스, 기타처럼 뜯는 화음, 휘파람 같은 멜로디, 셰이커·림·작은 킥.
+// 지구를 빙글빙글 도는 느낌의 경쾌하고 우아한 왈츠: G장조, 3/4박자, 4분음표 = 160.
+// 32마디 반복: 주제(A) 8마디 → 전개(B) 8마디 → 한 옥타브 위 주제(A') → 마무리(B').
+// 첫 박의 낮은 베이스, 둘째·셋째 박의 가벼운 "짝-짝" 화음, 오르골·첼레스타 같은 맑은 멜로디.
 // 판이 길게 이어지므로 귀가 피곤하지 않게 효과음보다 작게 깐다. sound.out을 거치므로 '소리 끔'도 적용된다.
 import { sound, prefs } from "./sound.js";
 
-const STEPS = 16; // 한 마디의 16분음표 수
-const BPM = 96;
+const STEPS = 6; // 한 마디의 8분음표 수 (3/4박자)
+const BPM = 160; // 4분음표 기준
+const EIGHTH = 60 / BPM / 2;
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
-// 마디마다 화음 하나: 베이스 근음과 화음을 이루는 네 음 (MIDI)
-const CHORDS = [
-  { root: 41, tones: [57, 60, 64, 65] }, // Fmaj7
-  { root: 38, tones: [57, 60, 62, 65] }, // Dm7
-  { root: 43, tones: [58, 62, 65, 67] }, // Gm7
-  { root: 36, tones: [58, 60, 64, 67] }, // C7
-  { root: 45, tones: [57, 60, 64, 67] }, // Am7
-  { root: 38, tones: [57, 60, 62, 65] }, // Dm7
-  { root: 43, tones: [58, 62, 65, 67] }, // Gm7
-  { root: 36, tones: [58, 60, 65, 67] }, // C7sus4
-];
-const BARS = [...CHORDS, ...CHORDS];
+// 화음: 베이스 근음, 둘째·셋째 박에 치는 세 음 (MIDI)
+const G = { root: 43, tones: [59, 62, 67] };
+const Em = { root: 40, tones: [59, 64, 67] };
+const Am = { root: 45, tones: [60, 64, 69] };
+const C = { root: 48, tones: [60, 64, 67] };
+const D7 = { root: 38, tones: [60, 62, 66] };
+const A_CHORDS = [G, Em, Am, D7, G, C, D7, G];
+const B_CHORDS = [C, G, D7, G, Em, Am, D7, G];
 
-// 멜로디: 마디마다 [시작 위치, 음, 길이] (16분음표 단위)
-const MELODY = [
-  // 주제
-  [[0, 72, 4], [4, 76, 4], [8, 79, 6], [14, 77, 2]],
-  [[0, 77, 8], [8, 74, 4], [12, 72, 4]],
-  [[0, 70, 4], [4, 74, 4], [8, 77, 4], [12, 79, 4]],
-  [[0, 76, 12], [12, 72, 4]],
-  [[0, 76, 4], [4, 79, 4], [8, 84, 6], [14, 81, 2]],
-  [[0, 81, 4], [4, 77, 4], [8, 74, 8]],
-  [[0, 74, 2], [2, 77, 2], [4, 79, 4], [8, 82, 4], [12, 81, 4]],
-  [[0, 79, 12], [12, 76, 4]],
-  // 변주
-  [[0, 84, 2], [2, 81, 2], [4, 79, 2], [6, 76, 2], [8, 77, 4], [12, 79, 4]],
-  [[0, 81, 6], [6, 79, 2], [8, 77, 2], [10, 74, 2], [12, 72, 4]],
-  [[0, 70, 2], [2, 74, 2], [4, 77, 2], [6, 82, 2], [8, 81, 4], [12, 79, 4]],
-  [[0, 76, 4], [4, 79, 4], [8, 82, 4], [12, 84, 4]],
-  [[0, 84, 6], [6, 83, 2], [8, 81, 4], [12, 79, 4]],
-  [[0, 77, 2], [2, 81, 2], [4, 84, 4], [8, 81, 4], [12, 77, 4]],
-  [[0, 79, 4], [4, 77, 4], [8, 74, 4], [12, 70, 4]],
-  [[0, 72, 8], [8, 76, 4], [12, 79, 4]],
+// 멜로디: 마디마다 [시작 위치, 음, 길이] (8분음표 단위, 한 마디 = 6)
+const A_MELODY = [
+  [[0, 74, 2], [2, 79, 2], [4, 83, 2]], // 레 솔 시 — 올라가며 문을 연다
+  [[0, 83, 4], [4, 81, 1], [5, 79, 1]],
+  [[0, 81, 2], [2, 84, 2], [4, 88, 2]],
+  [[0, 86, 4], [4, 84, 2]],
+  [[0, 83, 2], [2, 79, 2], [4, 74, 2]],
+  [[0, 76, 2], [2, 79, 2], [4, 84, 2]],
+  [[0, 83, 2], [2, 81, 2], [4, 78, 2]],
+  [[0, 79, 6]],
 ];
-// 보사노바 베이스: 근음 – 5도 – 5도 – 근음 (위치, 근음에서 몇 반음, 길이)
-const BASS = [[0, 0, 6], [6, 7, 2], [8, 7, 6], [14, 0, 2]];
-// 기타 화음: 8분음표마다 한 음씩 뜯되 마디 끝은 비워 숨을 쉰다
-const PLUCK = [0, 2, 1, 3, 2, 1, 3];
-// 림 소리 자리 (보사노바 리듬을 단순하게)
-const RIM = new Set([3, 6, 10, 12]);
+const B_MELODY = [
+  [[0, 88, 3], [3, 86, 1], [4, 84, 1], [5, 83, 1]],
+  [[0, 83, 2], [2, 81, 1], [3, 79, 1], [4, 74, 2]],
+  [[0, 78, 1], [1, 79, 1], [2, 81, 2], [4, 84, 2]],
+  [[0, 83, 4], [4, 79, 2]],
+  [[0, 79, 1], [1, 81, 1], [2, 83, 2], [4, 88, 2]],
+  [[0, 88, 3], [3, 86, 1], [4, 84, 2]],
+  [[0, 84, 2], [2, 83, 2], [4, 81, 2]],
+  [[0, 79, 6]],
+];
+// 마무리(B'): 끝 두 마디만 바꿔 처음으로 자연스럽게 돌아간다
+const B_END = [
+  ...B_MELODY.slice(0, 6),
+  [[0, 81, 2], [2, 78, 2], [4, 81, 2]],
+  [[0, 79, 4], [4, 74, 2]], // 레로 끝나 다시 '레 솔 시'로 이어진다
+];
+const up = (bars) => bars.map((bar) => bar.map(([s, n, l]) => [s, n + 12, l]));
+
+// 마디 목록: 화음, 멜로디, 멜로디 음량 (한 옥타브 위는 조금 작게)
+const BARS = [
+  ...A_CHORDS.map((ch, i) => ({ ch, mel: A_MELODY[i], vol: 1 })),
+  ...B_CHORDS.map((ch, i) => ({ ch, mel: B_MELODY[i], vol: 1 })),
+  ...A_CHORDS.map((ch, i) => ({ ch, mel: up(A_MELODY)[i], vol: 0.7 })),
+  ...B_CHORDS.map((ch, i) => ({ ch, mel: B_END[i], vol: 1 })),
+];
 
 export const music = {
   enabled: prefs.music,
   playing: false,
-  step: 0, // 반복 안의 위치 (16분음표)
+  step: 0, // 반복 안의 위치 (8분음표)
   nextT: 0, // 다음 음의 오디오 시각
   timer: null,
   bus: null, soft: null,
@@ -64,9 +70,9 @@ export const music = {
     this.bus = ctx.createGain();
     this.bus.gain.value = 0;
     this.bus.connect(sound.out);
-    this.soft = ctx.createBiquadFilter(); // 기타 화음을 둥글게
+    this.soft = ctx.createBiquadFilter(); // 반주 화음을 둥글게
     this.soft.type = "lowpass";
-    this.soft.frequency.value = 1800;
+    this.soft.frequency.value = 2000;
     this.soft.connect(this.bus);
     return true;
   },
@@ -79,7 +85,7 @@ export const music = {
     this.playing = true;
     this.nextT = ctx.currentTime + 0.1;
     this.bus.gain.cancelScheduledValues(ctx.currentTime);
-    this.bus.gain.setTargetAtTime(0.6, ctx.currentTime, 0.4); // 천천히 들어온다
+    this.bus.gain.setTargetAtTime(0.85, ctx.currentTime, 0.4); // 천천히 들어온다 (효과음보다는 작게)
     this.timer = setInterval(() => this.schedule(), 25);
     this.schedule();
   },
@@ -112,83 +118,65 @@ export const music = {
     if (this.nextT < ctx.currentTime - 0.2) this.nextT = ctx.currentTime + 0.02;
     while (this.nextT < ctx.currentTime + 0.15) {
       this.playStep(this.step, this.nextT);
-      this.nextT += 60 / BPM / 4;
+      this.nextT += EIGHTH;
       this.step = (this.step + 1) % (BARS.length * STEPS);
     }
   },
 
   playStep(i, t) {
-    const bar = Math.floor(i / STEPS), s = i % STEPS, ch = BARS[bar], six = 60 / BPM / 4;
-    for (const [st, off, len] of BASS) {
-      if (st === s) this.note("triangle", midi(ch.root + off), t, six * len * 0.9, 0.17, this.bus);
+    const b = Math.floor(i / STEPS), s = i % STEPS, { ch, mel, vol } = BARS[b];
+    // 첫 박: 낮은 베이스. 한 마디 걸러 5도를 짚어 단조롭지 않게
+    if (s === 0) {
+      const bass = b % 2 ? ch.root + 7 - (ch.root + 7 > 50 ? 12 : 0) : ch.root;
+      this.pluck("triangle", midi(bass), t, 0.55, 0.2, this.bus);
+      this.pluck("sine", midi(bass + 12), t, 0.3, 0.04, this.bus);
     }
-    if (s % 2 === 0 && s < 14) {
-      this.note("triangle", midi(ch.tones[PLUCK[s / 2]]), t, six * 3, 0.045, this.soft, false, true);
+    // 둘째·셋째 박: 가벼운 "짝-짝" 화음
+    if (s === 2 || s === 4) {
+      for (const n of ch.tones) this.pluck("triangle", midi(n), t, 0.22, s === 2 ? 0.035 : 0.028, this.soft);
     }
-    for (const [st, n, len] of MELODY[bar]) {
+    // 멜로디: 오르골·첼레스타 같은 종소리 + 길게 끄는 음을 받쳐 주는 부드러운 피리 소리
+    for (const [st, n, len] of mel) {
       if (st !== s) continue;
-      const dur = six * len * 0.92;
-      this.note("sine", midi(n), t, dur, 0.07, this.bus, true);
-      this.note("triangle", midi(n), t, dur, 0.012, this.bus); // 휘파람에 살짝 결을 더한다
+      const dur = EIGHTH * len;
+      this.celesta(midi(n), t, Math.max(0.5, dur * 1.3), 0.075 * vol);
+      if (len >= 3) this.flute(midi(n), t, dur * 0.95, 0.022 * vol);
     }
-    if (s % 2 === 0) this.shaker(t, s % 4 === 2 ? 0.035 : 0.018);
-    if (RIM.has(s)) this.rim(t);
-    if (s === 0 || s === 8) this.kick(t);
   },
 
-  note(type, f, t, dur, vol, dest, vibrato = false, pluck = false) {
+  /** 뜯는 소리: 바로 올라가서 서서히 사라진다. */
+  pluck(type, f, t, dur, vol, dest) {
     const ctx = sound.ctx, o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f, t);
-    if (vibrato && dur > 0.25) {
-      const lfo = ctx.createOscillator(), lg = ctx.createGain();
-      lfo.frequency.value = 5;
-      lg.gain.value = f * 0.007;
-      lfo.connect(lg).connect(o.frequency);
-      lfo.start(t + 0.15);
-      lfo.stop(t + dur + 0.05);
-    }
     g.gain.setValueAtTime(0.0001, t);
-    if (pluck) {
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    } else {
-      g.gain.exponentialRampToValueAtTime(vol, t + 0.03);
-      g.gain.setValueAtTime(vol, t + dur * 0.7);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    }
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(dest);
     o.start(t);
     o.stop(t + dur + 0.02);
   },
-  shaker(t, vol) {
-    const ctx = sound.ctx, s = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = sound.noiseBuf;
-    hp.type = "highpass";
-    hp.frequency.value = 6000;
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
-    s.connect(hp).connect(g).connect(this.bus);
-    s.start(t, Math.random()); s.stop(t + 0.09);
+  /** 첼레스타: 맑은 기본음에 짧게 사라지는 높은 배음을 얹는다. */
+  celesta(f, t, dur, vol) {
+    this.pluck("sine", f, t, dur, vol, this.bus);
+    this.pluck("sine", f * 2, t, dur * 0.4, vol * 0.35, this.bus);
+    this.pluck("sine", f * 4.02, t, 0.12, vol * 0.12, this.bus);
   },
-  rim(t) {
+  /** 길게 끄는 음을 받쳐 주는 부드러운 소리 (살짝 떨림). */
+  flute(f, t, dur, vol) {
     const ctx = sound.ctx, o = ctx.createOscillator(), g = ctx.createGain();
+    const lfo = ctx.createOscillator(), lg = ctx.createGain();
     o.type = "triangle";
-    o.frequency.setValueAtTime(1700, t);
-    g.gain.setValueAtTime(0.035, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+    o.frequency.setValueAtTime(f, t);
+    lfo.frequency.value = 5;
+    lg.gain.value = f * 0.006;
+    lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.08);
+    g.gain.setValueAtTime(vol, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g).connect(this.bus);
-    o.start(t); o.stop(t + 0.04);
-  },
-  kick(t) {
-    const ctx = sound.ctx, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = "sine";
-    o.frequency.setValueAtTime(110, t);
-    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
-    g.gain.setValueAtTime(0.16, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
-    o.connect(g).connect(this.bus);
-    o.start(t); o.stop(t + 0.18);
+    o.start(t); lfo.start(t + 0.1);
+    o.stop(t + dur + 0.02); lfo.stop(t + dur + 0.02);
   },
 };
