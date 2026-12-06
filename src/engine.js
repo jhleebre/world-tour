@@ -22,7 +22,7 @@ export const STYLES = { solo: "개인전", team: "팀전" };
 const TEAMS = ["A", "B"];
 const TEAM_COLORS = { A: ["#c8453c", "#e0973a"], B: ["#3b74c4", "#2a9a9a"] }; // 같은 팀은 비슷한 색
 const COLORS = ["#c8453c", "#3b74c4", "#2f9168", "#e0973a", "#8358b8", "#2a9a9a"];
-export const DEFAULT_NAME = "나";
+export const DEFAULT_NAME = "플레이어";
 
 const r1000 = (x) => Math.round(x / 1000) * 1000;
 const won = (n) => n.toLocaleString("ko-KR") + "원";

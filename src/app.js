@@ -52,7 +52,11 @@ function save() {
 function load() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) return Game.fromJSON(JSON.parse(raw));
+    if (raw) {
+      const g = Game.fromJSON(JSON.parse(raw));
+      if (g.human().name === "나") g.human().name = DEFAULT_NAME; // 예전 기본 이름
+      return g;
+    }
   } catch (e) { console.warn("저장된 게임을 불러오지 못했습니다.", e); }
   const g = new Game();
   g.join(DEFAULT_NAME);
